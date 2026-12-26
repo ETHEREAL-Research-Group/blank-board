@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blank board lab</title>
+<meta name="claude:search" content="A 3D test page for placing a blank letterboard in a person's comfort zone. Set hand side, board size, distance, height and tilt, choose locked or follow, add a gentle pulse and a touch dot, then try it as a 3D preview or in a Quest 3 headset with passthrough.">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#eab48c,#3a2230);--panel:light-dark(#fffaf5,#23141f);--ink:light-dark(#2c1a2e,#fbeee4);--soft:light-dark(#6d5566,#cbb0bd);--line:light-dark(#e4d2c6,#4c3344);--act:light-dark(#8a2f4b,#f2a08a);--on:light-dark(#fff,#2c1a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--panel);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);min-height:100vh}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap">
+</head>
+<body>
+<main>
+<style>
+#stage{position:sticky;top:0;height:100vh;background:var(--wall);overflow:hidden}
+@media(max-width:860px){#stage{position:relative;height:62vh}}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#state{position:absolute;left:16px;top:16px;margin:0;padding:8px 14px;border-radius:999px;background:var(--panel);font-weight:700}
+#sim{position:absolute;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--panel);border-radius:18px;padding:12px 16px}
+#sim label{flex:1 1 170px;font-size:14px;color:var(--soft)}
+</style>
+<section id="stage" aria-label="3D preview">
+<p id="state" aria-live="polite">Loading the 3D view</p>
+<div id="sim">
+<label for="turn">Turn him<input id="turn" type="range" min="-70" max="70" value="0"></label>
+<label for="shift">Move him sideways<input id="shift" type="range" min="-60" max="60" value="0"></label>
+<button id="hand" type="button">Hand over the headset</button>
+</div>
+</section>
+<style>
+#side{padding:28px clamp(16px,3vw,36px) 40px;display:grid;gap:20px;align-content:start}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
+h2{font-size:18px;margin:0 0 6px}
+#side p{margin:0;color:var(--soft)}
+.row{display:grid;gap:6px}.row>span,.row label{font-weight:700;display:flex;justify-content:space-between;gap:12px}
+output{white-space:nowrap;font-weight:400;color:var(--soft)}
+input[type=range]{width:100%;height:28px;accent-color:var(--act);margin:0;display:block}
+select,input[type=text]{font:inherit;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:46px}
+select option{background:var(--panel);color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:46px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#enter{background:var(--act);color:var(--on);border-color:var(--act);width:100%;font-size:18px;min-height:56px}
+#enter[aria-disabled=true]{background:transparent;color:var(--soft);border-color:var(--line)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#map{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}#map div{border:1.5px solid var(--line);border-radius:10px;min-height:44px;display:grid;place-items:center;font-size:14px}
+details{border-top:1.5px solid var(--line);padding-top:14px}summary{font-weight:700;cursor:pointer;min-height:32px}li{margin:4px 0}ul{padding-left:20px;margin:8px 0}
+</style>
+<section id="side">
+<h1>Blank board lab</h1>
+<p>Find a spot that feels right, then see if the board stays there. No letters, on purpose.</p>
+<div class="row"><button id="enter" type="button" aria-disabled="true">Checking for a headset</button><p id="why"></p></div>
+<div class="row"><label for="who">Saved setup</label><input id="who" type="text" value="A" maxlength="12" autocomplete="off" aria-describedby="whoh"><p id="whoh">Use a code, not a name. Each code keeps its own settings on this device.</p></div>
+<div class="row"><span>Pointing hand</span><div class="seg" data-k="side"><button type="button" data-v="right">Right</button><button type="button" data-v="left">Left</button></div></div>
+<div class="row"><label for="size">Board size</label><select id="size"></select></div>
+<div class="two">
+<div class="row"><label for="dist">Distance<output id="o-dist"></output></label><input id="dist" type="range" min="25" max="70"></div>
+<div class="row"><label for="drop">Below eye level<output id="o-drop"></output></label><input id="drop" type="range" min="-10" max="50"></div>
+<div class="row"><label for="edge">Gap from midline<output id="o-edge"></output></label><input id="edge" type="range" min="-20" max="20"></div>
+<div class="row"><label for="tilt">Lean back<output id="o-tilt"></output></label><input id="tilt" type="range" min="0" max="60"></div>
+</div>
+<div class="row"><span>When he moves</span><div class="seg" data-k="mode"><button type="button" data-v="lock">Board stays put</button><button type="button" data-v="follow">Board comes to him</button></div></div>
+<div class="row"><span>How eagerly it follows</span><div class="seg" data-k="eager"><button type="button" data-v="calm">Calm</button><button type="button" data-v="mid">Medium</button><button type="button" data-v="quick">Quick</button></div></div>
+<div class="row"><span>"Ready" pulse</span><div class="seg" data-k="pulse"><button type="button" data-v="glow">Soft glow</button><button type="button" data-v="breathe">Slow breath</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Touch dot</span><div class="seg" data-k="dot"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Tester label under the board</span><div class="seg" data-k="label"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Board colour</span><div class="seg" data-k="tone"><button type="button" data-v="ink">Ink</button><button type="button" data-v="sky">Sky</button><button type="button" data-v="sand">Sand</button></div></div>
+<button id="back" type="button">Bring the board back</button>
+<div><h2>Reach map</h2><p id="sum">Touch some dots to fill this in. Each box shows the typical seconds to reach that part of the board.</p><div id="map" aria-hidden="true"></div><div class="seg"><button id="copy" type="button">Copy the log</button><button id="clear" type="button">Clear</button></div></div>
+<details><summary>In the headset</summary><ul>
+<li>Sit comfortably, face forward and stay fairly still. The board appears after about 2 seconds.</li>
+<li>Take the headset off and hand it over. The board hides, then sets itself up again for the new person.</li>
+<li>The partner can hold a controller. Trigger: bring the board back. B or Y: switch between staying put and following.</li>
+<li>Thumbstick: nearer or farther, and side to side. Hold A or X with the thumbstick for height and lean.</li>
+<li>The board never moves while a hand is close to it.</li>
+<li>If he moves well away, stands up or sits down, the board disappears and sets itself up again, even when it is set to stay put.</li>
+<li>Try it on yourself first. Stop if anyone feels queasy. Ask about seizures before using the pulse.</li></ul></details>
+</section>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id), V = (x=0,y=0,z=0) => new THREE.Vector3(x,y,z);
+const IN = 0.0254;
+const SIZES = {
+  small:{w:11*IN,h:8*IN,label:'Small A to Z stencil, 11 × 8 in (28 × 20 cm)'},
+  lam:{w:11.5*IN,h:9*IN,label:'Laminated board, 11.5 × 9 in (29 × 23 cm)'},
+  large:{w:14*IN,h:10*IN,label:'Large A to Z stencil, 14 × 10 in (36 × 25 cm)'}};
+const TONES = {ink:['#2b3350','#39436a','#9fd6e8'],sky:['#6fa9cf','#8cc0e0','#ffffff'],sand:['#d9bf98','#ead6b5','#fff6e2']};
+const EAGER = {calm:{m:.2,y:.6,w:1.2},mid:{m:.12,y:.38,w:.6},quick:{m:.07,y:.24,w:.3}};
+const DEF = {eager:'mid',label:'on',side:'right',size:'small',dist:42,drop:14,edge:0,tilt:12,mode:'lock',pulse:'glow',dot:'on',tone:'ink'};
+let S = {...DEF};
+
+/* ---------- where the board belongs, relative to the person ---------- */
+function comfort(ref, s) {
+  const b = SIZES[s.size], sg = s.side === 'right' ? 1 : -1;
+  const f = V(-Math.sin(ref.yaw),0,-Math.cos(ref.yaw)), r = V(Math.cos(ref.yaw),0,-Math.sin(ref.yaw));
+  const pos = ref.pos.clone().addScaledVector(f, s.dist/100).addScaledVector(r, sg*(b.w/2 + s.edge/100));
+  pos.y -= s.drop/100;
+  const d = ref.pos.clone().sub(pos);
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-s.tilt*Math.PI/180, Math.atan2(d.x,d.z), 0, 'YXZ'));
+  return {pos, quat};
+}
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+/* ---------- decides when the board may move. It only ever sees head and hand positions. ---------- */
+class Placer {
+  constructor(){ this.pose=null; this.ref=null; this.settle(); }
+  settle(quick){ this.state='settling'; this.t0=null; this.hist=[]; this.quick=!!quick; this.away=0; this.pose=null; }
+  place(ref){ this.ref={pos:ref.pos.clone(),yaw:ref.yaw}; this.pose=comfort(this.ref,S); this.state='placed'; this.away=0; this.placedAt=this.now; this.onplace?.(); }
+  refresh(){ if(this.ref && this.state!=='settling'){ this.pose=comfort(this.ref,S); this.state='placed'; this.onplace?.(); } }
+  update(t, dt, head, near){
+    this.now=t; this.hist.push({t,pos:head.pos.clone(),yaw:head.yaw});
+    while(this.hist.length && t-this.hist[0].t>1.5) this.hist.shift();
+    if(this.t0===null) this.t0=t;
+    const y0=this.hist[0].yaw, n=this.hist.length, mean=V(); let ys=0, spread=0, ysp=0;
+    for(const h of this.hist){ mean.add(h.pos); ys+=wrap(h.yaw-y0); } mean.multiplyScalar(1/n);
+    const my=wrap(y0+ys/n);
+    for(const h of this.hist){ spread=Math.max(spread,h.pos.distanceTo(mean)); ysp=Math.max(ysp,Math.abs(wrap(h.yaw-my))); }
+    const avg={pos:mean,yaw:my};
+    if(this.state==='settling'){
+      const el=t-this.t0, loose=el>6?3:1;
+      if(el>(this.quick?0.4:1.6) && (this.quick || (spread<.04*loose && ysp<.14*loose) || el>12)) this.place(avg);
+      return this.pose;
+    }
+    if(this.state==='gliding'){
+      if(near) { this.hold=t; return this.pose; }
+      if(this.hold && t-this.hold<.7) return this.pose;
+      this.g=Math.min(1,this.g+dt/this.dur); const u=this.g*this.g*this.g*(this.g*(this.g*6-15)+10);
+      const ref={pos:this.from.pos.clone().lerp(this.to.pos,u),yaw:this.from.yaw+wrap(this.to.yaw-this.from.yaw)*u};
+      this.pose=comfort(ref,S);
+      if(this.g>=1) this.place(this.to);
+      return this.pose;
+    }
+    { const gone=avg.pos.distanceTo(this.ref.pos)>.35, turnedAway=Math.abs(wrap(avg.yaw-this.ref.yaw))>1.2, steady=spread<.08&&ysp<.25;
+      this.lost=(gone||turnedAway)&&steady&&!near&&(S.mode==='lock')?(this.lost||0)+dt:0;
+      if(this.lost>(gone?1:3)){ this.lost=0; this.onrescue?.(); this.settle(); return this.pose; } }
+    if(S.mode==='follow'){
+      const moved=Math.hypot(avg.pos.x-this.ref.pos.x,avg.pos.z-this.ref.pos.z,(avg.pos.y-this.ref.pos.y)*.7), turned=Math.abs(wrap(avg.yaw-this.ref.yaw));
+      const e=EAGER[S.eager], far=moved>e.m||turned>e.y, calm=spread<.16&&ysp<.5; this.farFor=far?(this.farFor||0)+dt:0;
+      this.away=(far&&(calm||this.farFor>2.5)&&!near)?this.away+dt:0;
+      if(this.away>e.w){ this.farFor=0; const h=this.hist.filter(o=>t-o.t<.4), q=V(); let sy=0; for(const o of h){ q.add(o.pos); sy+=wrap(o.yaw-h[0].yaw); } avg.pos=q.multiplyScalar(1/h.length); avg.yaw=wrap(h[0].yaw+sy/h.length); this.from=this.ref; this.to=avg; this.g=0; this.hold=0;
+        const a=comfort(this.from,S).pos.distanceTo(comfort(avg,S).pos); this.dur=Math.min(4,Math.max(1.4,a/.22)); this.state='gliding'; this.onmove?.(); }
+    }
+    return this.pose;
+  }
+}
+const placer=new Placer();
+
+/* ---------- 3D scene ---------- */
+const stage=$('stage'), renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.95; renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.xr.enabled=true; stage.prepend(renderer.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(42,1,.02,30);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture; scene.environmentIntensity=.55;
+const sun=new THREE.DirectionalLight('#fff1df',1.6); sun.position.set(-1.4,3,1.2); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5}); sun.shadow.radius=6; scene.add(sun);
+cam.position.set(-.72,1.62,.44);
+const orbit=new OrbitControls(cam,renderer.domElement); orbit.target.set(.09,.97,-.27); orbit.enableDamping=true; orbit.minDistance=.5; orbit.maxDistance=3; orbit.maxPolarAngle=1.65; orbit.enablePan=false;
+
+function rounded(w,h,r){ const s=new THREE.Shape(),x=-w/2,y=-h/2; s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.absarc(x+w-r,y+r,r,-Math.PI/2,0); s.lineTo(x+w,y+h-r); s.absarc(x+w-r,y+h-r,r,0,Math.PI/2); s.lineTo(x+r,y+h); s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI); s.lineTo(x,y+r); s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5); return s; }
+const mat=(c,o)=>new THREE.MeshPhysicalMaterial({color:c,roughness:.55,...o});
+
+const room=new THREE.Group(); scene.add(room);
+{ const floor=new THREE.Mesh(new THREE.CircleGeometry(2.6,64),mat('#c98d68',{roughness:.9})); floor.rotation.x=-Math.PI/2; floor.receiveShadow=true; room.add(floor);
+  const rug=new THREE.Mesh(new THREE.CircleGeometry(1.15,64),mat('#f3dcc6',{roughness:1})); rug.rotation.x=-Math.PI/2; rug.position.y=.004; rug.receiveShadow=true; room.add(rug);
+  const top=new THREE.Mesh(new THREE.ExtrudeGeometry(rounded(1.25,.62,.16),{depth:.025,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:4,curveSegments:24}),mat('#fbf1e6',{roughness:.45})); top.rotation.x=-Math.PI/2; top.position.set(0,.68,-.62); top.castShadow=top.receiveShadow=true; room.add(top);
+  for(const x of[-.48,.48]){ const leg=new THREE.Mesh(new THREE.CylinderGeometry(.022,.016,.68,20),mat('#8a5a3f')); leg.position.set(x,.34,-.62); leg.castShadow=true; room.add(leg); }
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,.012,.1),V(0,.012,-1.1)]),new THREE.LineDashedMaterial({color:'#8a2f4b',dashSize:.04,gapSize:.03})); line.computeLineDistances(); line.name='mid'; }
+const person=new THREE.Group(); room.add(person);
+{ const skin=mat('#d69b77',{roughness:.7}), shirt=mat('#8a2f4b',{roughness:.85}), hair=mat('#3b2430',{roughness:.9});
+  const add=(g,m,x,y,z,sx=1,sy=1,sz=1)=>{const o=new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow=true; person.add(o); return o;};
+  const sp=new THREE.SphereGeometry(1,40,28); add(sp,skin,0,1.2,.03,.082,.108,.096); add(sp,hair,0,1.232,.05,.092,.098,.1);
+  add(new THREE.CylinderGeometry(.042,.05,.1,24),skin,0,1.08,.045); add(new THREE.CapsuleGeometry(.15,.34,10,32),shirt,0,.8,.06,1.18,1,.74);
+  add(new THREE.CapsuleGeometry(.055,.26,8,20),shirt,-.21,.86,.06); const st=add(new THREE.CylinderGeometry(.2,.2,.06,40),mat('#5b3a4a'),0,.45,.08); st.receiveShadow=true;
+  add(new THREE.CylinderGeometry(.03,.03,.44,20),mat('#5b3a4a'),0,.22,.08);
+  person.userData={sp,skin,shirt}; }
+const arm=new THREE.Group(); room.add(arm);
+const armM=['shirt','skin'].map(k=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(1,1,8,20),person.userData[k]); m.castShadow=true; arm.add(m); return m;});
+const finger=new THREE.Mesh(new THREE.CapsuleGeometry(1,1,8,16),person.userData.skin), palm=new THREE.Mesh(person.userData.sp,person.userData.skin); finger.castShadow=palm.castShadow=true; arm.add(finger,palm);
+function bone(m,a,b,r){ const d=b.clone().sub(a),l=d.length(); m.position.copy(a).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); m.scale.set(r,Math.max(l/3,.001),r); }
+function drawArm(tip){ const sg=S.side==='right'?1:-1, sh=person.localToWorld(V(sg*.2,1.0,.05)), dir=tip.clone().sub(sh).normalize(), wrist=tip.clone().addScaledVector(dir,-.15); wrist.y-=.03;
+  const el=sh.clone().lerp(wrist,.5); el.y-=.13; el.add(V(sg*.05,0,.03).applyQuaternion(person.quaternion)); bone(armM[0],sh,el,.045); bone(armM[1],el,wrist,.032); palm.position.copy(wrist).addScaledVector(dir,.035); palm.scale.set(.036,.034,.044); bone(finger,wrist.clone().addScaledVector(dir,.05),tip,.0095); }
+
+const board=new THREE.Group(); scene.add(board);
+const frontZ=.0075; let body, inlay, rim, dims=SIZES.small, shown=0;
+const dot=new THREE.Group(); board.add(dot);
+const dotM=new THREE.Mesh(new THREE.SphereGeometry(.019,40,24),mat('#ffc65c',{roughness:.3,clearcoat:.6,emissive:'#c97a10',emissiveIntensity:.35})); dotM.scale.z=.34; dot.add(dotM);
+const ripple=new THREE.Mesh(new THREE.TorusGeometry(.021,.0016,12,64),new THREE.MeshBasicMaterial({color:'#ffe2a6',transparent:true,opacity:0})); dot.add(ripple);
+function buildBoard(){
+  for(const m of[body,inlay,rim]) if(m){ board.remove(m); m.geometry.dispose(); m.material.dispose(); }
+  dims=SIZES[S.size]; const [a,b,c]=TONES[S.tone], {w,h}=dims, r=.026;
+  body=new THREE.Mesh(new THREE.ExtrudeGeometry(rounded(w-.008,h-.008,r-.004),{depth:.007,bevelEnabled:true,bevelSize:.004,bevelThickness:.004,bevelSegments:8,curveSegments:32}).translate(0,0,-.0075),mat(a,{roughness:.42,clearcoat:.35,clearcoatRoughness:.5}));
+  inlay=new THREE.Mesh(new THREE.ShapeGeometry(rounded(w-.03,h-.03,r-.01),32).translate(0,0,.0038),mat(b,{roughness:.78}));
+  const pts=rounded(w-.019,h-.019,r-.0075).getSpacedPoints(220).map(p=>V(p.x,p.y,.0036));
+  rim=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),260,.0013,10,true),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.35}));
+  body.castShadow=true; inlay.receiveShadow=true; board.add(body,inlay,rim); nextDot();
+}
+
+const lc=document.createElement('canvas'); lc.width=1024; lc.height=160; const lt=new THREE.CanvasTexture(lc); lt.colorSpace=THREE.SRGBColorSpace; let lw='';
+const tag=new THREE.Mesh(new THREE.PlaneGeometry(.24,.0375),new THREE.MeshBasicMaterial({map:lt,transparent:true,toneMapped:false})); scene.add(tag);
+function setTag(w){ if(w===lw) return; lw=w; const c=lc.getContext('2d'); c.clearRect(0,0,1024,160); c.fillStyle='rgba(35,20,31,.88)'; c.beginPath(); c.roundRect(4,4,1016,152,76); c.fill(); c.fillStyle='#fff6ee'; c.font='700 60px "Nunito Sans",system-ui,sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(w,512,84,960); lt.needsUpdate=true; }
+
+/* ---------- touch dot: order is shuffled, nothing depends on any letter ---------- */
+const COLS=5, ROWS=3; let bag=[], cell=0, dotAt=0, dotWait=0, armed=[true,true], log=[], lastTip=null;
+function nextDot(){ if(!bag.length){ bag=[...Array(COLS*ROWS).keys()]; for(let i=bag.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [bag[i],bag[j]]=[bag[j],bag[i]]; } if(bag[bag.length-1]===cell) bag.reverse(); }
+  cell=bag.pop(); const cx=cell%COLS, cy=cell/COLS|0; dot.position.set((cx/(COLS-1)-.5)*(dims.w-.085),(.5-cy/(ROWS-1))*(dims.h-.085),.007); dotAt=now; dotWait=0; }
+let now=0, audio;
+function chime(){ if(!audio) return; const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime; o.frequency.value=523; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.12,t+.02); g.gain.exponentialRampToValueAtTime(.001,t+.5); o.connect(g).connect(audio.destination); o.start(t); o.stop(t+.55); }
+const tmp=V();
+function touch(tips){ let near=false; if(!placer.pose||shown<.5) return false;
+  for(const [n,tip] of tips.entries()){ if(!tip) continue; const p=board.worldToLocal(tmp.copy(tip)); const dx=Math.max(0,Math.abs(p.x)-dims.w/2), dy=Math.max(0,Math.abs(p.y)-dims.h/2), dz=Math.abs(p.z);
+    if(Math.hypot(dx,dy,dz)<.14) near=true;
+    if(p.z>.035) armed[n]=true;
+    if(S.dot==='on'&&armed[n]&&!dotWait&&p.z<.014&&p.z>-.04&&dx+dy===0){ armed[n]=false; const miss=Math.hypot(p.x-dot.position.x,p.y-dot.position.y), hit=miss<.027;
+      log.push({at:+now.toFixed(2),event:hit?'touch':'miss',cell,seconds:+(now-dotAt).toFixed(2),off_cm:+(miss*100).toFixed(1)}); if(hit){ dotWait=now; chime(); } report(); } }
+  return near; }
+function note(event,extra){ log.push({at:+now.toFixed(2),event,...extra}); }
+
+/* ---------- hands: an invisible hand shape cuts a hole, so his real hand shows in front of the board ---------- */
+const hole=new THREE.MeshBasicMaterial({colorWrite:false}), hands=[0,1].map(()=>{ const g=new THREE.Group(); g.visible=false; scene.add(g); const balls=[],rods=[]; for(let i=0;i<25;i++){ const m=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),hole); m.renderOrder=-5; g.add(m); balls.push(m); } for(let i=0;i<24;i++){ const m=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,12),hole); m.renderOrder=-5; g.add(m); rods.push(m); } return{g,balls,rods}; });
+const JO=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip',...['index','middle','ring','pinky'].flatMap(f=>['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip'].map(j=>f+'-finger-'+j))];
+const ring=new THREE.Mesh(new THREE.TorusGeometry(.0085,.0011,10,40),new THREE.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.85})); ring.visible=false; scene.add(ring);
+
+/* ---------- headset session ---------- */
+let anchor=null, anchorBusy=false, wasHidden=false, lastT=0, btn={};
+placer.onplace=()=>{ note('placed',{mode:S.mode}); anchor?.delete?.(); anchor=null; anchorBusy=false; };
+placer.onrescue=()=>note('rescued');
+placer.onmove=()=>{ note('follow'); anchor?.delete?.(); anchor=null; };
+function say(t){ if($('state').textContent!==t) $('state').textContent=t; }
+async function enter(){
+  if($('enter').getAttribute('aria-disabled')==='true') return;
+  try{ audio??=new AudioContext(); audio.resume(); }catch{}
+  try{
+    const ses=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking','anchors']});
+    renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(ses);
+    room.visible=false; sun.castShadow=false; anchor=null; wasHidden=false; placer.settle(); note('start',{...S});
+    ses.addEventListener('visibilitychange',()=>{ if(ses.visibilityState==='hidden') wasHidden=true; else if(ses.visibilityState==='visible'&&wasHidden){ wasHidden=false; note('handover'); placer.settle(); } });
+    renderer.xr.getReferenceSpace().addEventListener?.('reset',()=>{ note('recentred'); placer.settle(); });
+    ses.addEventListener('end',()=>{ room.visible=true; sun.castShadow=true; ring.visible=false; for(const h of hands) h.g.visible=false; anchor=null; note('end'); placer.settle(true); load(); report(); size(); });
+  }catch(e){ $('why').textContent='The headset view could not start: '+e.message; }
+}
+function readXR(frame,dt){
+  const sp=renderer.xr.getReferenceSpace(), vp=frame.getViewerPose(sp); if(!vp) return null;
+  const p=vp.transform.position, q=vp.transform.orientation, f=V(0,0,-1).applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
+  const head={pos:V(p.x,p.y,p.z),yaw:Math.hypot(f.x,f.z)>.3?Math.atan2(-f.x,-f.z):(placer.hist.at(-1)?.yaw??0)}, tips=[]; let k=0;
+  for(const h of hands) h.g.visible=false;
+  for(const src of frame.session.inputSources){
+    if(src.hand&&k<2){ const h=hands[k++], J=JO.map(n=>{const s=src.hand.get(n); return s&&frame.getJointPose(s,sp);}); if(J.some(j=>!j)) continue; h.g.visible=true;
+      const pt=J.map(j=>V(j.transform.position.x,j.transform.position.y,j.transform.position.z)); let r=0;
+      pt.forEach((v,i)=>{ const rad=(J[i].radius||.008)*1.12; h.balls[i].position.copy(v); h.balls[i].scale.setScalar(rad); if(i){ const a=(i===1||(i>4&&(i-5)%5===0))?0:i-1, m=h.rods[r++], d=v.clone().sub(pt[a]), l=d.length(); m.position.copy(pt[a]).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); m.scale.set(rad,Math.max(l,.001),rad); } });
+      tips[src.handedness==='left'?0:1]=pt[9]; }
+    else if(src.gamepad&&!src.hand){ const g=src.gamepad, id=src.handedness, b=btn[id]??={}, dn=i=>!!g.buttons[i]?.pressed;
+      if(dn(0)&&!b.t){ note('brought back'); placer.settle(true); } b.t=dn(0);
+      if(dn(5)&&!b.g){ S.mode=S.mode==='lock'?'follow':'lock'; note('mode',{mode:S.mode}); save(); } b.g=dn(5);
+      const x=g.axes[2]||0, y=g.axes[3]||0; if(Math.abs(x)>.25||Math.abs(y)>.25){ const cl=(k,d,lo,hi)=>S[k]=Math.min(hi,Math.max(lo,S[k]+d*dt*12)); const sg=S.side==='right'?1:-1;
+        if(dn(4)){ if(Math.abs(y)>.25) cl('drop',y,-10,50); if(Math.abs(x)>.25) cl('tilt',x*1.5,0,60); } else { if(Math.abs(y)>.25) cl('dist',-y,25,70); if(Math.abs(x)>.25) cl('edge',x*sg,-20,20); }
+        placer.refresh(); save(); } } }
+  return{head,tips};
+}
+function keepAnchored(frame){ const sp=renderer.xr.getReferenceSpace();
+  if(placer.state!=='placed'||!placer.pose) return;
+  if(anchor){ const a=frame.trackedAnchors?.has(anchor)!==false&&frame.getPose(anchor.anchorSpace,sp); if(a){ const p=a.transform.position,q=a.transform.orientation; placer.pose.pos.set(p.x,p.y,p.z); placer.pose.quat.set(q.x,q.y,q.z,q.w); } return; }
+  if(!anchorBusy&&frame.createAnchor){ anchorBusy=true; const o=placer.pose; frame.createAnchor(new XRRigidTransform(o.pos,o.quat),sp).then(a=>{ if(placer.pose===o&&placer.state==='placed') anchor=a; else a.delete(); }).catch(()=>{}); } }
+
+/* ---------- preview: a pretend person ---------- */
+const sim={yaw:0,x:0,off:0}, ptr={on:false,tip:null}, ray=new THREE.Raycaster(), restTip=V();
+function previewHead(dt){ const k=1-Math.exp(-dt*7); sim.yaw+=((-$('turn').value*Math.PI/180)-sim.yaw)*k; sim.x+=($('shift').value/100-sim.x)*k; person.rotation.y=sim.yaw; person.position.x=sim.x; return{pos:V(sim.x,1.2,0),yaw:sim.yaw}; }
+renderer.domElement.addEventListener('pointermove',e=>{ const r=renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam); const h=body&&ray.intersectObject(inlay)[0]; ptr.on=!!h&&shown>.8; if(h) ptr.hit=board.worldToLocal(h.point.clone()); });
+renderer.domElement.addEventListener('pointerdown',()=>{ if(ptr.on){ ptr.press=true; orbit.enabled=false; try{ audio??=new AudioContext(); audio.resume(); }catch{} } });
+addEventListener('pointerup',()=>{ ptr.press=false; orbit.enabled=true; }); renderer.domElement.addEventListener('pointerleave',()=>{ ptr.on=false; });
+const tipNow=V(.2,.8,-.2);
+function previewTip(dt){ const sg=S.side==='right'?1:-1; person.updateMatrixWorld(); restTip.copy(person.localToWorld(V(sg*.17,.8,-.3))); const goal=ptr.on?board.localToWorld(V(ptr.hit.x,ptr.hit.y,ptr.press?.009:.05)):restTip; tipNow.lerp(goal,1-Math.exp(-dt*(ptr.on?14:6))); drawArm(tipNow); return[tipNow.clone()]; }
+
+/* ---------- main loop ---------- */
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches; let t0=null;
+renderer.setAnimationLoop((ms,frame)=>{
+  const t=ms/1000; if(t0===null) t0=t; now=t-t0; const gap=lastT?t-lastT:0; lastT=t; const dt=Math.min(gap,.05), xr=renderer.xr.isPresenting&&frame; let head,tips;
+  if(xr){ if(gap>1.5&&placer.state!=='settling'){ note('handover'); placer.settle(); } const o=readXR(frame,dt); if(!o) return renderer.render(scene,cam); ({head,tips}=o); }
+  else { orbit.update(); head=previewHead(dt); if(sim.off>0){ sim.off-=dt; if(sim.off<=0) placer.settle(); else placer.pose=null; } tips=previewTip(dt); }
+  const near=touch(tips);
+  if(xr||sim.off<=0) placer.update(now,dt,head,near);
+  if(xr) keepAnchored(frame);
+  const want=placer.pose&&(xr||sim.off<=0)?1:0; shown+=(want-shown)*(1-Math.exp(-dt*(want?5:12))); board.visible=shown>.02;
+  if(placer.pose){ board.position.copy(placer.pose.pos); board.quaternion.copy(placer.pose.quat); }
+  const wave=still?0:.5-.5*Math.cos(now*2*Math.PI/4), rest=near?0:1;
+  board.scale.setScalar((.94+.06*shown)*(1+(S.pulse==='breathe'?.014*wave*rest:0)));
+  if(rim){ const o=S.pulse==='glow'?.22+.7*wave*rest:.3; rim.material.opacity+=(o*shown-rim.material.opacity)*Math.min(1,dt*6); }
+  for(const m of[body,inlay]) if(m){ m.material.transparent=shown<.98; m.material.opacity=shown; }
+  dot.visible=S.dot==='on'&&shown>.6; if(dotWait){ const u=Math.min(1,(now-dotWait)/.65); ripple.scale.setScalar(1+u*1.5); ripple.material.opacity=.9*(1-u); dotM.scale.set(1-u,1-u,.34*(1-u)+.001); if(u>=1) nextDot(); } else { const u=Math.min(1,(now-dotAt)/.35); dotM.scale.set(u,u,.34*u+.001); ripple.material.opacity=0; }
+  if(xr){ const b=tips.filter(Boolean).map(p=>[p,p.distanceTo(board.position)]).sort((a,b)=>a[1]-b[1])[0]; ring.visible=!!b&&b[1]<.32&&shown>.5; if(ring.visible){ ring.position.copy(b[0]); ring.lookAt(head.pos); } }
+  say(!xr&&sim.off>0?'Headset is off. The board is hidden.':placer.state==='settling'?'Waiting for him to settle':placer.state==='gliding'?(near?'Hand is close. The board waits.':'The board is coming to him'):near?'Hand is close. The board holds still.':S.mode==='follow'?'In his comfort zone, ready to follow':'In his comfort zone, staying put');
+  tag.visible=!!xr&&S.label==='on';
+  if(tag.visible){ setTag(placer.state==='settling'?'Hold still a moment':(S.mode==='lock'?'Stays put':placer.state==='gliding'?(near?'Follow: waiting, hand is close':'Follow: coming to you'):near?'Follow: waiting, hand is close':'Follow: ready'));
+    if(placer.pose){ tag.position.copy(board.localToWorld(V(0,-dims.h/2-.035,.004))); tag.quaternion.copy(board.quaternion); }
+    else { tag.position.copy(head.pos).add(V(-Math.sin(head.yaw)*.6,-.1,-Math.cos(head.yaw)*.6)); tag.rotation.set(0,head.yaw,0); } }
+  renderer.render(scene,cam);
+});
+
+/* ---------- controls ---------- */
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const key=()=>'blankboard:'+($('who').value.trim()||'A');
+function save(){ store.set(key(),S); store.set('blankboard-last',$('who').value.trim()||'A'); }
+$('size').innerHTML=Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
+const NUM={dist:v=>v+' cm',drop:v=>v<0?-v+' cm above':v+' cm',edge:v=>v+' cm',tilt:v=>v+'°'};
+function show(){ for(const k in NUM){ $(k).value=Math.round(S[k]); $('o-'+k).textContent=NUM[k](Math.round(S[k])); } $('size').value=S.size; document.querySelectorAll('.seg[data-k]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',S[g.dataset.k]===b.dataset.v))); }
+function clean(o){ const s={...DEF}; if(o) for(const k in DEF) if(typeof o[k]===typeof DEF[k]) s[k]=o[k]; if(!SIZES[s.size]) s.size='small'; if(!TONES[s.tone]) s.tone='ink'; if(!EAGER[s.eager]) s.eager='mid'; return s; }
+function load(){ S=clean(store.get(key())); show(); buildBoard(); placer.refresh(); }
+for(const k in NUM) $(k).addEventListener('input',e=>{ S[k]=+e.target.value; show(); placer.refresh(); save(); });
+$('size').addEventListener('change',e=>{ S.size=e.target.value; buildBoard(); placer.refresh(); save(); });
+document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; S[g.dataset.k]=b.dataset.v; if(g.dataset.k==='tone') buildBoard(); show(); placer.refresh(); save(); }));
+$('who').addEventListener('change',load); $('enter').addEventListener('click',enter);
+$('back').addEventListener('click',()=>{ note('brought back'); placer.settle(true); });
+$('hand').addEventListener('click',()=>{ note('handover'); sim.off=2; });
+$('clear').addEventListener('click',()=>{ log=[]; report(); });
+$('copy').addEventListener('click',async()=>{ const c=['at','event','cell','seconds','off_cm','mode'], txt=[c.join(','),...log.map(r=>c.map(k=>r[k]??'').join(','))].join('\n'); try{ await navigator.clipboard.writeText(txt); $('copy').textContent='Copied'; }catch{ $('copy').textContent='Copy was blocked'; } setTimeout(()=>$('copy').textContent='Copy the log',1600); });
+const med=a=>{ const b=[...a].sort((x,y)=>x-y), n=b.length; return n%2?b[n>>1]:(b[n/2-1]+b[n/2])/2; };
+function report(){ const h=log.filter(r=>r.event==='touch'), m=log.filter(r=>r.event==='miss').length; $('map').innerHTML=[...Array(COLS*ROWS).keys()].map(i=>{ const a=h.filter(r=>r.cell===i).map(r=>r.seconds); return `<div>${a.length?med(a).toFixed(1)+' s':''}</div>`; }).join('');
+  $('sum').textContent=h.length?`${h.length} dots touched, ${m} landed off the dot. Typical time ${med(h.map(r=>r.seconds)).toFixed(1)} seconds.`:'Touch some dots to fill this in. Each box shows the typical seconds to reach that part of the board.'; }
+function size(){ if(renderer.xr.isPresenting) return; const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h,false); cam.aspect=w/h; cam.fov=w/h<1?56:42; cam.updateProjectionMatrix(); }
+const box=new ResizeObserver(size); box.observe(stage);
+$('who').value=store.get('blankboard-last')||'A'; load(); report(); size();
+(async()=>{ let ok=false; try{ ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'); }catch{} $('enter').setAttribute('aria-disabled',!ok); $('enter').textContent=ok?'Enter in the headset':'Preview only here'; $('why').textContent=ok?'':'To use a headset, open this page in the Quest 3 browser from its own secure web address.'; })();
+window.lab={placer,comfort,get S(){return S},set(o){S={...S,...o};show();placer.refresh()},get log(){return log},board,dot,hands,get anchor(){return anchor},get now(){return now},get dims(){return dims},THREE};
+</script>
+</body>
+</html>

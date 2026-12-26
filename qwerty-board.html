@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QWERTY board</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#c9d7e6,#22314a);--floor:light-dark(#aebfd2,#16223a);--panel:light-dark(#f7fafd,#0f1a2e);--ink:light-dark(#14253f,#e9f1fb);--soft:light-dark(#4d607a,#a6b9d2);--line:light-dark(#c3d1e1,#33476a);--act:light-dark(#1f5592,#8fc6ff);--on:light-dark(#fff,#0f1a2e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--panel);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(360px,1fr)}
+#stage{position:sticky;top:0;height:100vh;background:linear-gradient(var(--wall) 55%,var(--floor));overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stage canvas:focus{outline:none}#stage canvas:focus-visible{outline:3px solid var(--act);outline-offset:-4px}
+#peek{position:absolute;right:20px;top:20px;background:var(--panel)}
+#side{padding:36px clamp(18px,3vw,40px) 48px;display:grid;gap:30px;align-content:start}
+section{display:grid;gap:16px}
+h1{font-size:38px;line-height:1.05;margin:0;font-weight:800}h2{font-size:22px;margin:0}p{margin:0;color:var(--soft);max-width:60ch}
+#main,#more{display:grid;gap:16px}
+.row{display:grid;gap:7px}.row>span{font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:600;min-height:46px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button:disabled{color:var(--soft);cursor:default}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.seg button[aria-pressed=true]{background:var(--act);color:var(--on);border-color:var(--act)}
+#enter{background:var(--act);color:var(--on);border-color:var(--act);width:100%;font-size:20px;min-height:62px}
+#enter[aria-disabled=true]{background:transparent;color:var(--soft);border-color:var(--line);cursor:default}
+details{border-top:1.5px solid var(--line);padding-top:16px}summary{font-weight:700;font-size:19px;cursor:pointer;min-height:34px}details>*+*{margin-top:14px}
+li{margin:7px 0}ul,ol{padding-left:22px;margin:0}
+#wlist{list-style:none;padding:0;white-space:pre-line;overflow-wrap:anywhere}#wlist li{padding:10px 0;border-bottom:1.5px solid var(--line);margin:0}
+#marks{list-style:none;padding:0}#marks li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1.5px solid var(--line);margin:0}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}#stage{position:relative;height:56vh;min-height:360px}}
+</style>
+<script type="importmap">{"imports":{"three":"./qwerty-board/lib/three.module.min.js"}}</script>
+</head>
+<body>
+<main>
+<div id="stage"><button id="peek" type="button">See the headset menu</button></div>
+<div id="side">
+<section>
+<h1>QWERTY board</h1>
+<p>A letterboard that stays where you put it. Words float above the keys, and Speak says them aloud. Version 3, with a clear key and wider text.</p>
+<button id="enter" type="button" aria-disabled="true">Checking for a headset</button>
+<p id="why"></p>
+<p>On a computer, click the keys, or click the board once and type.</p>
+</section>
+<section><h2>Settings</h2><p>These are the same as the menu inside the headset, and they are remembered.</p><div id="main"></div></section>
+<details><summary>More settings</summary><p id="voice" aria-live="polite"></p><div id="more"></div></details>
+<details><summary>How to use it in the headset</summary><ol>
+<li><b>Put the board somewhere.</b> Hold a controller where the middle of the board should go, keep it still, and hold the trigger until it buzzes. Then let go. Two buzzes mean it is too far from the speller.</li>
+<li><b>Put both controllers down on a table.</b> The headset takes about 5 seconds to notice the speller's bare hands.</li>
+<li><b>Spell with an index finger.</b> A flapping, sweeping or flat hand is ignored.</li>
+<li><b>Open the menu.</b> Hold A or X for about a second. Point at a button and pull the trigger.</li>
+<li><b>Undo a move.</b> Hold B or Y for about a second.</li></ol></details>
+<details><summary>How the keys work</summary><ul>
+<li><b>#+=</b> swaps the letters for symbols. The same key then says <b>ABC</b> and brings the letters back.</li>
+<li><b>Delete</b> takes away one letter for each press. Holding it does nothing more.</li>
+<li><b>The trash can</b> clears the board. Pressing Delete straight afterwards brings everything back, and Saved words keeps a copy.</li>
+<li><b>Enter</b> starts a new line without saying anything. Delete takes it back.</li>
+<li><b>Speak</b> says the line being spelled, or the one just finished with Enter. Pressing it again while it talks stops it. The next letter starts a new line.</li>
+<li>Every key looks and sounds the same when pressed. Nothing is corrected, suggested or scored.</li></ul></details>
+<details><summary>Saved words</summary><p id="wcount"></p><ul id="wlist"></ul><div class="seg"><button id="wclear" type="button">Clear the board</button><button id="wcopy" type="button">Copy</button><button id="wforget" type="button">Delete all</button></div><p>Clearing the board keeps the words here. Nothing is sent anywhere.</p></details>
+<details><summary>Headset results</summary><ul id="marks"></ul><button id="copy" type="button">Copy the log</button><p>The log says that a key was pressed, never which one.</p></details>
+<details><summary>Safety</summary><ul><li>Ask about seizures first. Nothing flashes, and the glow and colour changes are slow.</li><li>Try it on yourself before anyone else. Stop if anyone feels queasy.</li></ul></details>
+</div>
+</main>
+<script type="module" src="./qwerty-board/main.js"></script>
+</body>
+</html>

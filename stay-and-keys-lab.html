@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stay and keys lab</title>
+<meta name="claude:search" content="A 3D test page for a mixed reality letterboard with one row of five keys. A partner places the board with a controller and it stays there. Keys glow, sink, click and rise. Press them on screen or in a Quest headset with passthrough, change how they feel, try a controller buzz on each press, and record a handover test.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#eab48c,#3a2230);--panel:light-dark(#fffaf5,#23141f);--ink:light-dark(#2c1a2e,#fbeee4);--soft:light-dark(#6d5566,#cbb0bd);--line:light-dark(#dcc6b8,#5a3f51);--act:light-dark(#8a2f4b,#f2a08a);--on:light-dark(#fff,#2c1a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--panel);color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible Next",system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(330px,1fr)}
+#stage{position:sticky;top:0;height:100vh;background:var(--wall);overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stage canvas:focus-visible{outline:3px solid var(--act);outline-offset:-4px}
+#top{position:absolute;inset:16px 16px auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:start;pointer-events:none}
+#top>*{pointer-events:auto}
+#state{margin:0;padding:10px 16px;border-radius:22px;background:var(--panel);font-weight:700}
+#view{background:var(--panel);border-radius:999px;padding:4px;flex-wrap:nowrap;gap:0}#view button{border-color:transparent}
+#sim{position:absolute;inset:auto 16px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--panel);border-radius:24px;padding:12px}
+#sim p{margin:0 6px;flex:1 1 100%;font-size:15px;color:var(--soft)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}#stage{position:relative;height:68vh;min-height:440px}}
+#side{padding:28px clamp(16px,3vw,36px) 40px;display:grid;gap:22px;align-content:start}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}h2{font-size:20px;margin:0}
+#side p{margin:0;color:var(--soft);max-width:62ch}
+section>div,.row{display:grid;gap:8px}.row>span,.row label{font-weight:700;display:flex;justify-content:space-between;gap:12px}
+output{font-weight:400;color:var(--soft)}
+input[type=range]{width:100%;height:44px;accent-color:var(--act);margin:0}
+select,input[type=text]{font:inherit;color:inherit;background:transparent;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-height:46px}
+select option{background:var(--panel);color:var(--ink)}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}.seg button[aria-pressed=true],#sim button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#here,#enter{background:var(--act);color:var(--on);border-color:var(--act)}#enter{width:100%;font-size:18px;min-height:56px}
+#enter[aria-disabled=true]{background:transparent;color:var(--soft);border-color:var(--line);cursor:default}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#marks{list-style:none;margin:0;padding:0}#marks li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1.5px solid var(--line);margin:0}#marks b{text-align:right}
+details{border-top:1.5px solid var(--line);padding-top:14px}summary{font-weight:700;cursor:pointer;min-height:32px}li{margin:6px 0}ul,ol{padding-left:22px;margin:8px 0}
+</style>
+</head>
+<body>
+<main>
+<section id="stage" aria-label="3D preview">
+<div id="top"><p id="state" aria-live="polite">Loading the 3D view</p>
+<div id="view" class="seg" data-k="view"><button type="button" data-v="keys">Keys</button><button type="button" data-v="room">Room</button></div></div>
+<div id="sim"></div>
+</section>
+<section id="side">
+<h1>Stay and keys lab</h1>
+<p>The partner puts the board somewhere and it stays there. Five keys glow, sink, click and rise. Version 3, with hold to place.</p>
+<div class="row"><button id="enter" type="button" aria-disabled="true">Checking for a headset</button><p id="why"></p></div>
+<div class="row"><label for="who">Saved setup</label><input id="who" type="text" value="A" maxlength="12" autocomplete="off" aria-describedby="whoh"><p id="whoh">Use a code, not a name. Each code keeps its settings and last good spot in this browser.</p></div>
+
+<h2>Keys</h2>
+<div class="row"><label for="row">Row</label><select id="row"></select></div>
+<div class="two">
+<div class="row"><span>Sound</span><div class="seg" data-k="sound"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Colour</span><div class="seg" data-k="colour"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Movement</span><div class="seg" data-k="move"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+<div class="row"><span>Vibration</span><div class="seg" data-k="buzz"><button type="button" data-v="on">On</button><button type="button" data-v="off">Off</button></div></div>
+</div>
+<p>Vibration is an experiment. In the headset, each press buzzes any controller the page can reach, such as one in the speller's pocket. The buzz is the same for every key.</p>
+<div class="row"><span>Press needed</span><div class="seg" data-k="press"><button type="button" data-v="light">Light</button><button type="button" data-v="medium">Medium</button><button type="button" data-v="firm">Firm</button></div></div>
+<div class="row"><span>Key style</span><div class="seg" data-k="tone"><button type="button" data-v="chalk">Chalk</button><button type="button" data-v="night">Night</button><button type="button" data-v="butter">Butter</button></div></div>
+<div class="row"><span>Pointing hand</span><div class="seg" data-k="hand"><button type="button" data-v="either">Either</button><button type="button" data-v="left">Left</button><button type="button" data-v="right">Right</button></div></div>
+
+<h2>Board</h2>
+<div class="row"><label for="lean">Lean back<output id="o-lean"></output></label><input id="lean" type="range" min="0" max="60"></div>
+<div class="row"><span>If the speller walks away</span><div class="seg" data-k="away"><button type="button" data-v="wait">Board waits</button><button type="button" data-v="return">Board comes back in reach</button></div></div>
+
+<h2>Headset results</h2>
+<p>Only what happens in a headset counts here. The preview does not.</p>
+<ul id="marks"></ul>
+<div class="seg"><button id="copy" type="button">Copy the log</button><button id="clear" type="button">Clear</button></div>
+<p>The log records that a key was pressed, never which one.</p>
+<details><summary>In the headset</summary><ol>
+<li>The speller puts the headset on. The board shows close by, in the middle, or at the last good spot.</li>
+<li>The partner holds a controller where the middle of a letterboard would go, keeps it still, and holds the trigger for about a second. One buzz means the board is there, so let go before putting the controller away. No buzz means the board did not move.</li>
+<li>Two buzzes mean the controller is too far from the speller, so the board did not move.</li>
+<li>If a hand is close to the board, it waits until the hand moves away, then moves and buzzes.</li>
+<li>Hold B or Y the same way to undo the last move.</li>
+<li>A quick bump, or a press while the controller is moving, does nothing. Buttons are also ignored if the headset can't see the controller or it is more than 60 cm below eye level.</li>
+<li>To try the buzz, place the board first, then put a controller in the speller's pocket. Press some keys, leave the headset view, and read the results above. An accepted buzz means the controller took the signal. Only the speller can say if they felt it.</li>
+<li>To measure, mark the chosen spot, for example with a stand. After a handover hold the controller on the mark and press A or X. The distance goes in the log.</li></ol></details>
+<details><summary>Safety</summary><ul>
+<li>Ask about seizures first. The glow and colour change are slow, and Colour turns both off.</li>
+<li>Try it on yourself before anyone else. Stop if anyone feels queasy.</li></ul></details>
+</section>
+</main>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=id=>document.getElementById(id), V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)), ease=(dt,s)=>1-Math.exp(-dt/s);
+
+/* ================= PLACEMENT: where the board is =================
+   Sees head, hand-is-close and asked-for positions. It never sees keys, letters or presses. */
+const REACH=1.0, HOLD=.7, MIDDLE={x:0,y:-.12,z:-.36,yaw:0};
+class Placement{
+  constructor(){ this.lean=12; this.away='wait'; this.on=()=>{}; this.start(null); }
+  start(rel){ this.rel=this.ok(rel)?rel:null; this.pose=null; this.placed=false; this.pending=null; this.before=null; this.hist=[]; this.t0=null; this.clear=HOLD; this.far=0; this.checkAt=null; }
+  ok(r){ return !!r&&['x','y','z','yaw'].every(k=>Number.isFinite(r[k]))&&Math.hypot(r.x,r.y,r.z)<REACH&&Math.hypot(r.x,r.y,r.z)>.15; }
+  /* the wearer's usual facing over the last two seconds, so a glance sideways is not saved as "forward" */
+  person(){ const h=this.hist, p=h.at(-1); let s=0; for(const o of h) s+=wrap(o.yaw-p.yaw); return{pos:p.pos,yaw:p.yaw+s/h.length}; }
+  turn(yaw){ return new THREE.Quaternion().setFromEuler(new THREE.Euler(-this.lean*Math.PI/180,yaw,0,'YXZ')); }
+  fromPerson(r){ const h=this.person(), pos=V(r.x,r.y,r.z).applyAxisAngle(V(0,1,0),h.yaw).add(h.pos); return{pos,yaw:h.yaw+r.yaw}; }
+  put(pos,yaw,why){ if(this.pose&&why!=='undo') this.before={pos:this.pose.pos.clone(),yaw:this.yaw}; this.yaw=yaw; this.pose={pos:pos.clone(),quat:this.turn(yaw)}; this.far=0; this.on('put',why); }
+  remember(){ const h=this.person(), d=this.pose.pos.clone().sub(h.pos).applyAxisAngle(V(0,1,0),-h.yaw), r={x:d.x,y:d.y,z:d.z,yaw:wrap(this.yaw-h.yaw)}; if(this.ok(r)){ this.rel=r; this.on('remember',r); } }
+  /* "Put it here": the position is exactly what was asked for. The board only turns to face the speller. */
+  ask(pos){ if(!this.hist.length) return 'far'; const h=this.hist.at(-1).pos; if(pos.distanceTo(h)>REACH) return 'far';
+    this.pending={pos:pos.clone(),yaw:Math.atan2(h.x-pos.x,h.z-pos.z),why:'asked'}; return this.flush()?'put':'waiting'; }
+  undo(){ if(!this.before) return 'none'; this.pending={...this.before,why:'undo'}; this.before=null; return this.flush()?'put':'waiting'; }
+  flush(){ if(!this.pending||this.clear<HOLD) return false; const p=this.pending; this.pending=null; this.placed=true; this.put(p.pos,p.yaw,p.why); this.remember(); return true; }
+  setLean(d){ this.lean=d; if(this.pose){ this.pose.quat=this.turn(this.yaw); this.on('put','lean'); } }
+  /* a new wearer: a placed board keeps its spot in the room, and only comes back in reach if it is out of reach */
+  handover(t){ this.hist=[]; this.checkAt=t+.4; }
+  /* the headset moved its own origin: re-express the same real spot in the new coordinates */
+  shift(m){ const q=new THREE.Quaternion().setFromRotationMatrix(m), turn=new THREE.Euler().setFromQuaternion(q,'YXZ').y;
+    for(const o of[this.pose,this.pending,this.before]) if(o){ o.pos.applyMatrix4(m); if('yaw' in o) o.yaw+=turn; }
+    if(this.pose){ this.yaw+=turn; this.pose.quat=this.turn(this.yaw); } this.hist=[]; }
+  update(t,dt,head,reaching){
+    this.hist.push({t,pos:head.pos.clone(),yaw:head.yaw}); while(t-this.hist[0].t>2) this.hist.shift();
+    this.t0??=t; this.clear=reaching?0:this.clear+dt;
+    if(!this.pose){ if(t-this.t0>.25){ const p=this.fromPerson(this.rel||MIDDLE); this.placed=!!this.rel; this.put(p.pos,p.yaw,this.rel?'remembered':'middle'); } return; }
+    this.flush();
+    const d=this.pose.pos.distanceTo(head.pos), back=why=>{ const p=this.fromPerson(this.rel||MIDDLE); this.put(p.pos,p.yaw,why); };
+    if(this.checkAt!==null&&t>=this.checkAt){ this.checkAt=null; if(!reaching&&(d>REACH||!this.placed)) back(this.placed?'lost':'middle'); }
+    if(this.away==='return'){ this.far=d>REACH&&!reaching?this.far+dt:0; const s=this.hist.filter(o=>t-o.t<1); if(this.far>2&&s.every(o=>o.pos.distanceTo(head.pos)<.1)) back('lost'); }
+  }
+}
+
+/* ================= TOUCH: which key was pressed =================
+   Works in board space: z=0 is the board's face, key tops rest at TOP. Knows key numbers, not letters. */
+const N=5, W=.2794, GAP=.006, EDGE=.013, KW=(W-2*EDGE-(N-1)*GAP)/N, KH=.054, H=KH+2*EDGE;
+const TOP=.008, TRAVEL=.0062, PAD=.005, FLOOR=-.004, DEPTH={light:.002,medium:.0035,firm:.0053}, keyX=i=>(i-(N-1)/2)*(KW+GAP);
+class Touch{
+  constructor(){ this.f={}; this.need=DEPTH.medium; this.sink=Array(N).fill(0); this.near=Array(N).fill(0); this.last=Array(N).fill(-9); this.reaching=false; this.on=()=>{}; }
+  keyAt(x,y){ let b=-1,bd=.004; for(let i=0;i<N;i++){ const d=Math.hypot(Math.max(0,Math.abs(x-keyX(i))-KW/2),Math.max(0,Math.abs(y)-KH/2)); if(d<bd){ bd=d; b=i; } } return b; }
+  reset(){ this.f={}; this.sink.fill(0); }
+  /* tips: fingers that may press. all: every tracked fingertip, for "is a hand close". Each is {id,p} in board space. */
+  update(t,tips,all){
+    this.near.fill(0); this.sink.fill(0); let close=false;
+    for(const {id,p} of all){ const f=this.f['r'+id]??={}, d=Math.hypot(Math.max(0,Math.abs(p.x)-W/2),Math.max(0,Math.abs(p.y)-H/2),Math.max(0,Math.abs(p.z)-TOP));
+      const v=f.t!==undefined&&t>f.t?(f.d-d)/(t-f.t):0; f.v=(f.v||0)*.7+v*.3; f.d=d; f.t=t; if(d<.12||(d<.3&&f.v>.25)) close=true; }
+    for(const {id,p} of tips){ const f=this.f[id]??={key:-1,armed:false}, c=p.z-PAD;
+      if(f.t===undefined||t-f.t>.25) Object.assign(f,{key:-1,armed:false,c,x:p.x,y:p.y});
+      if(f.key<0){
+        if(f.armed&&f.c>=TOP&&c<TOP){ const u=(f.c-TOP)/(f.c-c), k=this.keyAt(f.x+(p.x-f.x)*u,f.y+(p.y-f.y)*u); f.armed=false; if(k>=0&&!Object.values(this.f).some(o=>o!==f&&o.key>=0&&t-o.t<.25)){ f.key=k; f.done=false; } }
+        else if(c>TOP+.004) f.armed=true;
+      }
+      if(f.key>=0){ const k=f.key, d=TOP-c, off=Math.hypot(Math.max(0,Math.abs(p.x-keyX(k))-KW/2),Math.max(0,Math.abs(p.y)-KH/2));
+        if(d<-.002||off>.03||d>.12){ f.key=-1; f.armed=c>TOP+.004; }
+        else { this.sink[k]=clamp(d,0,TRAVEL); if(!f.done&&d>this.need){ f.done=true; if(t-this.last[k]>.3){ this.last[k]=t; this.on(k); } } } }
+      if(c>-.03) for(let i=0;i<N;i++){ const side=Math.hypot(Math.max(0,Math.abs(p.x-keyX(i))-KW/2),Math.max(0,Math.abs(p.y)-KH/2)); this.near[i]=Math.max(this.near[i],f.key>=0&&f.key!==i?0:clamp(1-side/.018,0,1)*clamp(1-Math.max(0,c-TOP)/.07,0,1)); }
+      Object.assign(f,{c,x:p.x,y:p.y,t}); }
+    this.reaching=close;
+  }
+}
+
+/* ================= CONTENT: what is written on the row ================= */
+const ROWS={ae:['A to E','ABCDE'],fj:['F to J','FGHIJ'],ko:['K to O','KLMNO'],pt:['P to T','PQRST'],uy:['U to Y','UVWXY'],num:['1 to 5','12345'],blank:['Blank keys','     ']};
+
+/* ================= KEYS: look, sound and movement. Every key behaves the same. ================= */
+const TONES={chalk:{cap:'#f3e9da',ink:'#2a1b33',press:'#7cc3d8',frame:'#54344f',floor:'#2a1829'},night:{cap:'#332b4d',ink:'#fff4e2',press:'#2f86a8',frame:'#c9ab92',floor:'#6b5148'},butter:{cap:'#ffcf4d',ink:'#1c1730',press:'#86cfe4',frame:'#2f3a63',floor:'#171d36'}};
+const C=c=>new THREE.Color(c), GLOW=C('#ff9d3c');
+function rounded(w,h,r,S=THREE.Shape){ const s=new S(),x=-w/2,y=-h/2; s.moveTo(x+r,y); s.lineTo(x+w-r,y); s.absarc(x+w-r,y+r,r,-Math.PI/2,0); s.lineTo(x+w,y+h-r); s.absarc(x+w-r,y+h-r,r,0,Math.PI/2); s.lineTo(x+r,y+h); s.absarc(x+r,y+h-r,r,Math.PI/2,Math.PI); s.lineTo(x,y+r); s.absarc(x+r,y+r,r,Math.PI,Math.PI*1.5); return s; }
+/* a keycap: straight skirt, rounded shoulder, shallow dish for the fingertip */
+function capGeometry(w,h){
+  const R=.0095, B=.0036, DISH=.0016, loop=(inset,s)=>{ const a=w/2-inset,b=h/2-inset,r=R-inset*.7,o=[]; for(let c=0;c<4;c++){ const sx=c===0||c===3?1:-1, sy=c<2?1:-1; for(let i=0;i<=14;i++){ const t=(c+i/14)*Math.PI/2; o.push([(sx*(a-r)+Math.cos(t)*r)*s,(sy*(b-r)+Math.sin(t)*r)*s]); } const n=c===0||c===2; for(let i=1;i<5;i++){ const u=1-i/2.5; o.push(n?[sx*(a-r)*u*s,sy*b*s]:[sx*a*s,sy*(b-r)*u*s]); } } return o; };
+  const prof=[[0,1,FLOOR],[.0002,1,0],[.0005,1,TOP-B]]; for(let i=1;i<=8;i++){ const t=i/8*Math.PI/2; prof.push([.0005+B*(1-Math.cos(t)),1,TOP-B+B*Math.sin(t)]); }
+  for(let i=1;i<=12;i++){ const s=1-i/12; prof.push([.0005+B,s,TOP-DISH*(1-s*s)*(1-s*s)]); }
+  const pos=[],uv=[],ix=[]; let M=0; for(const [n,s,z] of prof){ const l=loop(n,s); M=l.length; for(const [x,y] of l){ pos.push(x,y,z); uv.push(x/w+.5,y/h+.5); } }
+  for(let i=0;i<prof.length-1;i++) for(let j=0;j<M;j++){ const a=i*M+j,b=i*M+(j+1)%M,c=b+M,d=a+M; ix.push(a,b,d,b,c,d); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+}
+function softTexture(w,h,draw){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); return new THREE.CanvasTexture(c); }
+class Keys{
+  constructor(){
+    this.group=new THREE.Group(); this.mats=[]; this.flash=Array(N).fill(-9); this.glow=Array(N).fill(0); this.z=Array(N).fill(0); this.vz=Array(N).fill(0); this.opt={sound:true,colour:true,move:true};
+    const phys=o=>{ const m=new THREE.MeshPhysicalMaterial({roughness:.5,...o}); this.mats.push(m); return m; };
+    const shape=rounded(W-.006,H-.006,.017); shape.holes.push(rounded(W-2*EDGE+.007,H-2*EDGE+.007,.0125,THREE.Path));
+    this.frame=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.005,bevelEnabled:true,bevelSize:.003,bevelThickness:.003,bevelSegments:7,curveSegments:28}).translate(0,0,-.008),phys({roughness:.46,clearcoat:.3,clearcoatRoughness:.5}));
+    this.floor=new THREE.Mesh(new THREE.ExtrudeGeometry(rounded(W-.008,H-.008,.016),{depth:.003,bevelEnabled:false,curveSegments:24}).translate(0,0,FLOOR-.0036),phys({roughness:.9}));
+    this.frame.castShadow=this.frame.receiveShadow=this.floor.receiveShadow=true; this.group.add(this.floor,this.frame);
+    const geo=capGeometry(KW,KH), halo=softTexture(256,256,(g)=>{ g.filter='blur(14px)'; g.fillStyle='#fff'; g.beginPath(); g.roundRect(46,46,164,164,34); g.fill(); }), px=KW*256/164, py=KH*256/164;
+    this.keys=[...Array(N).keys()].map(i=>{
+      const cv=document.createElement('canvas'); cv.width=512; cv.height=Math.round(512*KH/KW); const tex=new THREE.CanvasTexture(cv); tex.anisotropy=8;
+      const u={uCap:{value:C('#fff')},uInk:{value:C('#000')},uGlow:{value:GLOW},uG:{value:0}}, mat=phys({map:tex,roughness:.62,specularIntensity:.45});
+      mat.onBeforeCompile=s=>{ Object.assign(s.uniforms,u); s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCap,uInk,uGlow;uniform float uG;float inkM;').replace('#include <map_fragment>','inkM=texture2D(map,vMapUv).r;diffuseColor.rgb=mix(uCap,uInk,inkM);').replace('#include <emissivemap_fragment>','vec2 e=abs(vMapUv-.5)*2.;float edge=smoothstep(.35,1.,max(e.x,e.y));totalEmissiveRadiance+=uGlow*uG*(1.-inkM)*(.1+.5*edge);'); };
+      const cap=new THREE.Mesh(geo,mat); cap.castShadow=cap.receiveShadow=true;
+      const plane=(col,op,z)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(px,py),new THREE.MeshBasicMaterial({map:halo,color:col,transparent:true,opacity:op,depthWrite:false,toneMapped:false})); m.position.set(keyX(i),0,z); this.group.add(m); return m; };
+      const shade=plane('#0d0510',.6,FLOOR+.0003), under=plane('#ff9d3c',0,FLOOR+.0008); shade.position.y=-.002;
+      cap.position.x=keyX(i); this.group.add(cap); return{cap,cv,tex,u,shade,under}; });
+    this.tip=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:softTexture(128,128,(g)=>{ const r=g.createRadialGradient(64,64,4,64,64,62); r.addColorStop(0,'rgba(20,8,24,1)'); r.addColorStop(.45,'rgba(20,8,24,.5)'); r.addColorStop(1,'rgba(20,8,24,0)'); g.fillStyle=r; g.fillRect(0,0,128,128); }),transparent:true,depthWrite:false,opacity:0,toneMapped:false})); this.tip.renderOrder=3; this.group.add(this.tip);
+  }
+  tone(n){ this.t=TONES[n]; this.frame.material.color.set(this.t.frame); this.floor.material.color.set(this.t.floor); this.capC=C(this.t.cap); this.pressC=C(this.t.press); for(const k of this.keys) k.u.uInk.value.set(this.t.ink); }
+  label(chars){ this.keys.forEach((k,i)=>{ const g=k.cv.getContext('2d'),{width:w,height:h}=k.cv; g.fillStyle='#000'; g.fillRect(0,0,w,h); g.fillStyle='#fff'; g.font=`700 ${h*.56}px "Atkinson Hyperlegible Next",Arial,sans-serif`; g.textAlign='center'; const m=g.measureText(chars[i]); g.fillText(chars[i],w/2,h/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2); k.tex.needsUpdate=true; }); }
+  wake(){ try{ if(!this.ac){ this.ac=new AudioContext({latencyHint:'interactive'}); this.makeClick(); } this.ac.resume(); }catch{} }
+  /* one click for every key: a short tick on top of a soft wooden knock */
+  makeClick(){ const r=this.ac.sampleRate, b=this.ac.createBuffer(1,r*.12|0,r), d=b.getChannelData(0); let lp=0; for(let i=0;i<d.length;i++){ const t=i/r; lp+=.45*((Math.random()*2-1)-lp); d[i]=Math.min(1,t/.0004)*(lp*.8*Math.exp(-t/.0022)+.34*Math.sin(2*Math.PI*1750*t)*Math.exp(-t/.006)+.5*Math.sin(2*Math.PI*(310-600*t)*t)*Math.exp(-t/.019)); } this.click=b; }
+  press(i,t){ this.flash[i]=t; if(this.opt.sound&&this.ac&&this.click){ const s=this.ac.createBufferSource(), g=this.ac.createGain(); s.buffer=this.click; g.gain.value=.7; s.connect(g).connect(this.ac.destination); s.start(); this.clicks=(this.clicks||0)+1; } }
+  update(t,dt,touch,tip,shown){
+    this.keys.forEach((k,i)=>{
+      const want=this.opt.move?touch.sink[i]:0;
+      if(want>=this.z[i]){ this.z[i]+=(want-this.z[i])*ease(dt,.012); this.vz[i]=0; } else for(let n=0;n<4;n++){ const h=dt/4; this.vz[i]+=((want-this.z[i])*2600-this.vz[i]*88)*h; this.z[i]+=this.vz[i]*h; }
+      const g=this.opt.colour?touch.near[i]:0; this.glow[i]+=(g-this.glow[i])*ease(dt,g>this.glow[i]?.13:.35);
+      const a=t-this.flash[i], f=this.opt.colour?(a<.09?a/.09:a<.3?1:Math.max(0,1-(a-.3)/.55)):0, s=f*f*(3-2*f);
+      k.cap.position.z=-this.z[i]; k.u.uCap.value.copy(this.capC).lerp(this.pressC,s); k.u.uG.value=this.glow[i]*(1-.7*s); k.under.material.opacity=.85*this.glow[i]*shown; k.shade.material.opacity=(.72-.3*this.z[i]/TRAVEL)*shown; });
+    /* a soft shadow under the fingertip shows how far away it is */
+    const m=this.tip.material; if(tip&&Math.abs(tip.x)<W/2&&Math.abs(tip.y)<H/2&&tip.z>-.03){ const d=Math.max(0,tip.z-PAD-TOP), s=.019+d*.55, k=touch.keyAt(tip.x,tip.y); this.tip.scale.set(s,s,1); this.tip.position.set(tip.x,tip.y-d*.12,(k>=0?TOP-this.z[k]:.0006)+.0003); m.opacity=.5*clamp(1-d/.075,0,1)*shown; } else m.opacity=0;
+    for(const x of this.mats){ const see=shown<.98; if(x.transparent!==see){ x.transparent=see; x.needsUpdate=true; } x.opacity=shown; }
+  }
+}
+
+/* ================= SESSION: settings and log ================= */
+const DEF={row:'ae',sound:'on',colour:'on',move:'on',buzz:'on',press:'medium',tone:'chalk',hand:'either',lean:12,away:'wait',view:'keys'};
+const OPT={row:Object.keys(ROWS),sound:['on','off'],colour:['on','off'],move:['on','off'],buzz:['on','off'],press:Object.keys(DEPTH),tone:Object.keys(TONES),hand:['either','left','right'],away:['wait','return'],view:['keys','room']};
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let S={...DEF}, now=0, log=[], shown=0;
+const code=()=>'holoboard-stay:'+($('who').value.trim()||'A');
+const placement=new Placement(), touch=new Touch(), keys=new Keys();
+function save(){ store.set(code(),{s:S,rel:placement.rel}); store.set('holoboard-stay-last',$('who').value.trim()||'A'); }
+const where=()=>renderer.xr.isPresenting?'headset':'preview';
+function note(event,x){ log.push({at:+now.toFixed(2),where:where(),event,...x}); report(); }
+
+/* ================= scene ================= */
+const stage=$('stage'), renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.toneMapping=THREE.NeutralToneMapping; renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.xr.enabled=true;
+const cv=renderer.domElement; cv.tabIndex=0; cv.setAttribute('aria-label','Five keys. Press 1 to 5 to push a key.'); stage.prepend(cv);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(42,1,.02,30), board=keys.group; scene.add(board);
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture; scene.environmentIntensity=.6;
+const sun=new THREE.DirectionalLight('#fff1df',2); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.radius=5; scene.add(sun,sun.target);
+const orbit=new OrbitControls(cam,cv); orbit.enableDamping=true; orbit.minDistance=.5; orbit.maxDistance=3.4; orbit.maxPolarAngle=1.65; orbit.enablePan=false;
+const mat=(c,o)=>new THREE.MeshStandardMaterial({color:c,roughness:.6,...o});
+const room=new THREE.Group(), person=new THREE.Group(), arm=new THREE.Group(), wand=new THREE.Group(); scene.add(room); room.add(person,arm,wand);
+{ const disc=(r,c,y)=>{ const m=new THREE.Mesh(new THREE.CircleGeometry(r,64),mat(c,{roughness:1})); m.rotation.x=-Math.PI/2; m.position.y=y; m.receiveShadow=true; room.add(m); }; disc(2.6,'#c98d68',0); disc(1.15,'#f3dcc6',.004);
+  const skin=mat('#d69b77',{roughness:.7}), shirt=mat('#8a2f4b',{roughness:.85}), hair=mat('#3b2430',{roughness:.9}), seat=mat('#5b3a4a'), shell=mat('#f4f1ee',{roughness:.4}), sp=new THREE.SphereGeometry(1,40,28);
+  const add=(g,m,x,y,z,sx=1,sy=1,sz=1,to=person)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); o.scale.set(sx,sy,sz); o.castShadow=true; to.add(o); return o; };
+  add(sp,skin,0,1.2,.03,.082,.108,.096); add(sp,hair,0,1.232,.05,.092,.098,.1); person.userData.visor=add(new THREE.ExtrudeGeometry(rounded(.165,.085,.035),{depth:.05,bevelEnabled:true,bevelSize:.006,bevelThickness:.008,bevelSegments:5}),shell,0,1.205,-.1);
+  add(new THREE.CylinderGeometry(.042,.05,.1,24),skin,0,1.08,.045); add(new THREE.CapsuleGeometry(.15,.34,10,32),shirt,0,.8,.06,1.18,1,.74); add(new THREE.CapsuleGeometry(.055,.26,8,20),shirt,-.21,.86,.06); add(new THREE.CylinderGeometry(.2,.2,.06,40),seat,0,.45,.08); add(new THREE.CylinderGeometry(.03,.03,.44,20),seat,0,.22,.08);
+  person.userData.limbs=[shirt,skin,skin].map(m=>{ const o=new THREE.Mesh(new THREE.CapsuleGeometry(1,1,8,20),m); o.castShadow=true; arm.add(o); return o; }); person.userData.palm=add(sp,skin,0,0,0,.036,.034,.044,arm);
+  const h=add(new THREE.CapsuleGeometry(.016,.075,8,20),shell,0,-.035,.02,1,1,1,wand); h.rotation.x=.45; add(new THREE.CylinderGeometry(.027,.024,.02,32),shell,0,.018,0,1,1,1,wand).rotation.x=.45; add(new THREE.CylinderGeometry(.007,.007,.008,20),seat,0,.03,-.006,1,1,1,wand); const grab=new THREE.Mesh(sp,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})); grab.scale.setScalar(.075); wand.add(grab); wand.userData.grab=grab; wand.position.set(.27,.98,-.36); }
+function bone(m,a,b,r){ const d=b.clone().sub(a), l=d.length(); m.position.copy(a).addScaledVector(d,.5); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); m.scale.set(r,Math.max(l/3,.001),r); }
+function drawArm(tip){ const [up,low,fin]=person.userData.limbs, sh=person.localToWorld(V(.2,1,.05)), dir=tip.clone().sub(sh).normalize(), wrist=tip.clone().addScaledVector(dir,-.15); wrist.y-=.03; const el=sh.clone().lerp(wrist,.5); el.y-=.13; bone(up,sh,el,.045); bone(low,el,wrist,.032); person.userData.palm.position.copy(wrist).addScaledVector(dir,.035); bone(fin,wrist.clone().addScaledVector(dir,.05),tip,.0095); }
+/* a letter-free hint, shown in the headset only until the board has been placed once */
+const hint=new THREE.Mesh(new THREE.PlaneGeometry(.23,.03),new THREE.MeshBasicMaterial({transparent:true,toneMapped:false})); hint.position.set(0,-H/2-.03,0); hint.visible=false; board.add(hint);
+function drawHint(){ hint.material.map=softTexture(1024,134,(g,w,h)=>{ g.fillStyle='rgba(35,20,31,.9)'; g.beginPath(); g.roundRect(2,2,w-4,h-4,65); g.fill(); g.fillStyle='#fff6ee'; g.font='700 54px "Atkinson Hyperlegible Next",Arial,sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('Partner: hold the trigger to place me',w/2,h/2+4,w-70); }); hint.material.map.colorSpace=THREE.SRGBColorSpace; hint.material.needsUpdate=true; }
+
+/* ================= headset ================= */
+/* an invisible hand shape cuts a hole, so the speller's real hand shows in front of the board */
+const hole=new THREE.MeshBasicMaterial({colorWrite:false}), ball=new THREE.SphereGeometry(1,14,10), rod=new THREE.CylinderGeometry(1,1,1,12);
+const JO=['wrist','thumb-metacarpal','thumb-phalanx-proximal','thumb-phalanx-distal','thumb-tip',...['index','middle','ring','pinky'].flatMap(f=>['metacarpal','phalanx-proximal','phalanx-intermediate','phalanx-distal','tip'].map(j=>f+'-finger-'+j))];
+const hands=['left','right'].map(id=>{ const g=new THREE.Group(); g.visible=false; scene.add(g); const mk=(n,geo)=>[...Array(n)].map(()=>{ const m=new THREE.Mesh(geo,hole); m.renderOrder=-5; g.add(m); return m; }); return{id,g,balls:mk(25,ball),rods:mk(24,rod)}; });
+let anchor=null, version=0, busy=-1, hidden=false, back=null, btn={}, buzzOnPut=null, lastXR=null;
+placement.on=(what,x)=>{
+  if(what==='remember') return save();
+  if(x!=='lean'){ shown=0; touch.reset(); if(touch.reaching&&(x==='asked'||x==='undo')) note('moved_during_reach'); note('placed',{how:x}); }
+  version++; anchor?.delete?.(); anchor=null; if(x==='asked'||x==='undo'){ buzz(buzzOnPut,1); buzzOnPut=null; } };
+function buzz(g,n){ for(let i=0;i<n;i++) setTimeout(()=>{ try{ (g?.hapticActuators?.[0]?.pulse?.(.7,90)||g?.vibrationActuator?.playEffect?.('dual-rumble',{duration:90,strongMagnitude:.7}))?.catch?.(()=>{}); }catch{} },i*190); }
+function askHere(pos,g){ buzzOnPut=g; const r=placement.ask(pos); if(r==='far'){ buzzOnPut=null; note('too_far'); buzz(g,2); } else if(r==='waiting') note('waiting_for_hand'); return r; }
+/* the speller's buzz: every controller the page can still reach, the same for every key.
+   When hands take over, a controller can drop off the list. Its last known handle is tried too, and the log says which was used. */
+/* sure: controllers that have reported a real position this session, so a guessed one can be told apart */
+let live=[], known={}, sure={}, seenN='', seenAt=0, saidN='';
+function buzzPress(row){
+  const old=!live.length, pads=old?Object.values(known):live; row.reached=live.length;
+  if(!pads.length){ row.buzz='no controller'; return; }
+  row.buzz='waiting'; Promise.all(pads.map(async g=>{ try{ const h=g.hapticActuators?.[0]; if(h?.pulse) return await h.pulse(1,130)!==false; const v=g.vibrationActuator; if(v?.playEffect) return await v.playEffect('dual-rumble',{duration:130,strongMagnitude:1,weakMagnitude:1})==='complete'; return null; }catch{ return false; } }))
+    .then(a=>{ row.buzz=(a.includes(true)?'accepted':a.includes(false)?'refused':'no motor')+(old?' by last known controller':''); reportSoon=true; });
+}
+/* log when hands or controllers come and go, once the count has held for a second */
+function noteReach(h){ const n=live.length+','+h; if(n!==seenN){ seenN=n; seenAt=now; } else if(n!==saidN&&now-seenAt>1){ saidN=n; note('tracking',{controllers:live.length,hands:h}); } }
+async function enter(){
+  if($('enter').getAttribute('aria-disabled')==='true') return; keys.wake();
+  try{
+    const ses=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking','anchors']});
+    renderer.xr.setReferenceSpaceType('local-floor'); await renderer.xr.setSession(ses);
+    room.visible=false; sun.castShadow=false; sun.intensity=2; hidden=false; back=null; btn={}; live=[]; known={}; sure={}; seenN=saidN=''; lastXR=null; anchor=null; touch.reset(); placement.start(store.get(code())?.rel); shown=0; note('start');
+    ses.addEventListener('visibilitychange',()=>{ if(ses.visibilityState==='hidden') hidden=true; });
+    renderer.xr.getReferenceSpace().addEventListener('reset',e=>{ note('recentred'); const t=e.transform; if(t) placement.shift(new THREE.Matrix4().fromArray(t.inverse.matrix)); else if(!anchor) placement.handover(now); version++; });
+    ses.addEventListener('end',()=>{ room.visible=true; sun.castShadow=true; hint.visible=false; for(const h of hands) h.g.visible=false; anchor=null; version++; note('end'); touch.reset(); placement.start(placement.rel); size(); });
+  }catch(e){ $('why').textContent='The headset view could not start: '+e.message; }
+}
+function readXR(frame){
+  const sp=renderer.xr.getReferenceSpace(), vp=frame.getViewerPose(sp); if(!vp) return null;
+  const p=vp.transform.position, q=vp.transform.orientation, f=V(0,0,-1).applyQuaternion(new THREE.Quaternion(q.x,q.y,q.z,q.w));
+  const head={pos:V(p.x,p.y,p.z),yaw:Math.hypot(f.x,f.z)>.3?Math.atan2(-f.x,-f.z):(placement.hist.at(-1)?.yaw??0)}, tips=[], pads=[], seen=new Set();
+  for(const h of hands) h.g.visible=false;
+  /* with a hand and a controller together, the extra one can arrive in trackedSources */
+  const all=[...frame.session.inputSources,...(frame.session.trackedSources||[])].filter(s=>!seen.has(s)&&seen.add(s));
+  for(const s of all) if(s.gamepad&&!s.hand){ const P=frame.getPose(s.gripSpace||s.targetRaySpace,sp), g=P?.transform.position; pads.push({s,pos:g&&V(g.x,g.y,g.z),lost:!P||P.emulatedPosition&&!!sure[s.handedness]}); if(P&&!P.emulatedPosition) sure[s.handedness]=true; }
+  for(const s of all) if(s.hand){ const h=hands[s.handedness==='left'?0:1]; if(h.g.visible) continue; const J=JO.map(n=>{ const j=s.hand.get(n); return j&&frame.getJointPose(j,sp); }); if(J.some(j=>!j)) continue;
+      const pt=J.map(j=>V(j.transform.position.x,j.transform.position.y,j.transform.position.z)); if(pads.some(c=>c.pos&&c.pos.distanceTo(pt[10])<.09)) continue; /* the partner's hand on the controller */
+      h.g.visible=true; let r=0; pt.forEach((v,i)=>{ const rad=(J[i].radius||.008)*1.12; h.balls[i].position.copy(v).sub(head.pos); h.balls[i].scale.setScalar(rad); if(i){ const a=(i===1||(i>4&&(i-5)%5===0))?0:i-1, m=h.rods[r++], d=v.clone().sub(pt[a]), l=d.length(); m.position.copy(pt[a]).addScaledVector(d,.5).sub(head.pos); m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize()); m.scale.set(rad,Math.max(l,.001),rad); } });
+      h.g.position.copy(head.pos); h.g.scale.setScalar(1); const ends=[4,9,14,19,24].map(i=>pt[i]); tips.push({id:h.id,pos:pt[9],ends,h}); }
+  live=pads.map(c=>c.s.gamepad); for(const c of pads) known[c.s.handedness]=c.s.gamepad; noteReach(tips.length);
+  for(const c of pads){ const g=c.s.gamepad, b=btn[c.s.handedness]??={}, hit=i=>{ const d=!!g.buttons[i]?.pressed, r=d&&!b[i]; b[i]=d; return r; };
+    const low=c.pos&&head.pos.y-c.pos.y>.6, bad=c.lost||!c.pos?'out of sight':low?'too low':'';
+    if(now-(b.seen??now)>.25) for(const k of['h0','h5']) if(b[k]) b[k].done=true; b.seen=now;
+    /* moving the board takes a deliberate hold: about a second, with the controller kept still and in sight */
+    const held=i=>{ const k='h'+i, down=!!g.buttons[i]?.pressed, no=why=>{ b[k].done=true; note('ignored_button',{how:why}); };
+      if(!down){ if(b[k]&&!b[k].done) no('short press'); b[k]=null; return false; }
+      b[k]??={t:now,p:c.pos,done:false}; if(b[k].done) return false;
+      if(bad){ no(bad); return false; } if(c.pos.distanceTo(b[k].p)>.05){ no('moving'); return false; }
+      return now-b[k].t>=.8&&(b[k].done=true); };
+    const place=held(0), undo=held(5), check=hit(4)&&!bad;
+    if(place) askHere(c.pos,g);
+    if(check&&c.pos&&placement.pose){ note('measured',{off_cm:+(c.pos.distanceTo(placement.pose.pos)*100).toFixed(1)}); buzz(g,1); }
+    if(undo){ buzzOnPut=g; if(placement.undo()==='none') buzz(g,2); } }
+  return{head,tips};
+}
+/* the anchor holds the board to the real room if the headset corrects its own tracking */
+function holdToRoom(frame,dt,reaching){ const sp=renderer.xr.getReferenceSpace(), P=placement.pose; if(!P) return;
+  if(anchor){ const a=frame.trackedAnchors?.has(anchor)!==false&&frame.getPose(anchor.anchorSpace,sp); if(!a) return; const o=a.transform.position,q=a.transform.orientation,to=V(o.x,o.y,o.z),d=to.distanceTo(P.pos), k=d>.03?1:reaching?0:ease(dt,.5);
+    if(k){ P.pos.lerp(to,k); P.quat.slerp(new THREE.Quaternion(q.x,q.y,q.z,q.w),k); placement.yaw=new THREE.Euler().setFromQuaternion(P.quat,'YXZ').y; } return; }
+  if(busy!==version&&frame.createAnchor){ const v=busy=version; frame.createAnchor(new XRRigidTransform(P.pos,P.quat),sp).then(a=>{ if(v===version) anchor=a; else a.delete(); }).catch(()=>{}); } }
+
+/* ================= preview: a pretend speller and partner ================= */
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches, sim={rock:false,gone:false,off:0,rockT:0,x:0,z:0}, ptr={on:false,x:0,y:0,down:false}, ray=new THREE.Raycaster(), tipW=V(.2,.8,-.2), tipL=V(0,-.2,.2);
+const face=new THREE.Plane(), hitP=V(), drag={on:false,plane:new THREE.Plane()};
+function aim(e){ const r=cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),cam); }
+function onBoard(e){ aim(e); face.setFromNormalAndCoplanarPoint(V(0,0,1).applyQuaternion(board.quaternion),board.localToWorld(V(0,0,TOP))); if(!placement.pose||!ray.ray.intersectPlane(face,hitP)) return ptr.on=false; const p=board.worldToLocal(hitP.clone()); ptr.on=Math.abs(p.x)<W/2+.01&&Math.abs(p.y)<H/2+.01; if(ptr.on){ ptr.x=p.x; ptr.y=p.y; } return ptr.on; }
+cv.addEventListener('pointermove',e=>{ if(drag.on){ aim(e); if(ray.ray.intersectPlane(drag.plane,hitP)) wand.position.copy(hitP).clamp(V(-.9,.55,-1.2),V(.9,1.6,.5)); return; } if(e.buttons&&!ptr.down) return; if(!ptr.down||e.pointerType==='mouse') onBoard(e); });
+cv.addEventListener('pointerdown',e=>{ keys.wake(); aim(e); if(S.view==='room'&&ray.intersectObject(wand.userData.grab)[0]){ drag.on=true; orbit.enabled=false; drag.plane.setFromNormalAndCoplanarPoint(cam.getWorldDirection(V()),wand.position); cv.setPointerCapture(e.pointerId); return; } if(onBoard(e)){ orbit.enabled=false; push(); } },true);
+function push(){ if(tipL.z>.05||S.view==='keys') tipL.set(ptr.x,ptr.y,.03); ptr.down=true; ptr.hold=true; ptr.since=now; ptr.count=presses; }
+const lift=()=>{ ptr.hold=false; drag.on=false; orbit.enabled=S.view==='room'; };
+addEventListener('pointerup',e=>{ lift(); if(e.pointerType!=='mouse') ptr.leave=true; }); addEventListener('pointercancel',()=>{ lift(); ptr.on=false; }); cv.addEventListener('pointerleave',()=>{ if(!ptr.down) ptr.on=false; });
+cv.addEventListener('keydown',e=>{ const i='12345'.indexOf(e.key); if(e.key.length!==1||i<0||e.repeat) return; keys.wake(); ptr.on=true; ptr.x=keyX(i); ptr.y=0; push(); }); cv.addEventListener('keyup',e=>{ if('12345'.includes(e.key)){ ptr.hold=false; ptr.leave=true; } });
+let presses=0;
+function preview(dt){
+  if(sim.rock) sim.rockT+=dt; const a=sim.rock?1:0, w=sim.rockT*2*Math.PI, k=ease(dt,.25); sim.a=(sim.a||0)+(a-(sim.a||0))*k; sim.z+=((sim.gone?1.25:0)-sim.z)*ease(dt,.5);
+  person.position.set(Math.sin(w*.45)*.09*sim.a,0,sim.z+Math.sin(w*.6)*.07*sim.a); person.rotation.y=Math.sin(w*.9)*.4*sim.a; person.updateMatrixWorld();
+  /* a quick tap still travels all the way down before it lifts */
+  if(ptr.down&&!ptr.hold&&(presses>ptr.count||now-ptr.since>.35)&&now-ptr.since>.12){ ptr.down=false; if(ptr.leave){ ptr.on=false; ptr.leave=false; } }
+  if(placement.pose){ board.updateMatrixWorld(); const z=ptr.down?TOP+PAD-.0085:.03;
+    if(S.view==='keys'){ if(ptr.on){ if(tipL.z>.1) tipL.set(ptr.x,ptr.y,.08); tipL.x=ptr.x; tipL.y=ptr.y; tipL.z+=(z-tipL.z)*ease(dt,ptr.down?.028:.06); } else tipL.z+=(.32-tipL.z)*ease(dt,.25); tipW.copy(board.localToWorld(tipL.clone())); }
+    else { const goal=ptr.on?board.localToWorld(V(ptr.x,ptr.y,z)):person.localToWorld(V(.17,.8,-.22)); tipW.lerp(goal,ease(dt,ptr.down?.03:ptr.on?.07:.16)); tipL.copy(board.worldToLocal(tipW.clone())); } }
+  drawArm(tipW);
+  return{head:{pos:person.localToWorld(V(0,1.2,0)),yaw:person.rotation.y},tips:sim.off>0?[]:[{id:'right',pos:tipW.clone(),ends:[tipW.clone()]}]};
+}
+let aspect=1;
+function frameView(dt,snap){ const P=placement.pose, k=S.view==='keys'; person.visible=arm.visible=wand.visible=!k; if(!P) return;
+  if(k){ const far=Math.max(.3,.172/(Math.tan(cam.fov*Math.PI/360)*aspect)), eye=V(-.2*far,-.3*far,far*.93).applyQuaternion(P.quat).add(P.pos), at=V(0,-.004,0).applyQuaternion(P.quat).add(P.pos); cam.position.copy(eye); cam.up.set(0,1,0); cam.lookAt(at); }
+  else orbit.update();
+  sun.target.position.copy(k?P.pos:V(0,.8,-.2)); sun.intensity=k?2:1.5; sun.position.copy(sun.target.position).add(V(-.55,1.25,.95).multiplyScalar(1.4)); const c=sun.shadow.camera, r=k?.24:1.5; if(c.right!==r){ Object.assign(c,{left:-r,right:r,top:r,bottom:-r,near:.1,far:5}); c.updateProjectionMatrix(); sun.shadow.normalBias=k?.0004:.004; sun.shadow.bias=-.0003; } }
+
+/* ================= main loop ================= */
+touch.on=i=>{ presses++; keys.press(i,now); const row={at:+now.toFixed(2),where:where(),event:'press'}; log.push(row); if(S.buzz==='on'&&renderer.xr.isPresenting) buzzPress(row); reportSoon=true; };
+let t0=null, lastT=0, reportSoon=false, lastSay='';
+function say(t){ if(t!==lastSay) $('state').textContent=lastSay=t; }
+function tick(ms,frame){
+  const t=ms/1000; t0??=t; now=t-t0; const gap=lastT?t-lastT:0; lastT=t; const dt=Math.min(gap,.05), xr=renderer.xr.isPresenting&&frame; let o;
+  if(xr){ if((hidden&&frame.session.visibilityState!=='hidden')||(lastXR!==null&&t-lastXR>1.5)){ hidden=false; back=now; placement.handover(now); touch.reset(); } lastXR=t; o=readXR(frame); if(!o) return; }
+  else { if(sim.off>0){ sim.off-=dt; if(sim.off<=0){ back=now; placement.handover(now); } } o=preview(dt); }
+  const {head,tips}=o, worn=xr||sim.off<=0;
+  if(placement.pose){ board.position.copy(placement.pose.pos); board.quaternion.copy(placement.pose.quat); board.updateMatrixWorld(); }
+  const loc=p=>board.worldToLocal(p.clone()), can=tips.filter(h=>!xr||S.hand==='either'||S.hand===h.id).map(h=>({id:h.id,p:loc(h.pos)}));
+  if(placement.pose&&shown>.6) touch.update(now,can,tips.flatMap(h=>h.ends.map((e,i)=>({id:h.id+i,p:loc(e)}))));
+  else { touch.sink.fill(0); touch.near.fill(0); touch.reaching=false; }
+  if(worn) placement.update(now,dt,head,touch.reaching);
+  if(xr) holdToRoom(frame,dt,touch.reaching);
+  if(placement.pose){ board.position.copy(placement.pose.pos); board.quaternion.copy(placement.pose.quat); }
+  shown=clamp(shown+(placement.pose&&worn?dt/.28:-dt/.2),0,1); board.visible=shown>.01;
+  if(back!==null&&shown>=1){ note('handover',{seconds:+(now-back).toFixed(2)}); back=null; }
+  /* a fingertip past the key face would vanish behind it, so slide the hand's outline toward the eyes */
+  if(xr) for(const h of tips){ const p=loc(h.pos); if(Math.abs(p.x)<W/2+.03&&Math.abs(p.y)<H/2+.05&&p.z<TOP+.012&&p.z>-.12) h.h.g.scale.setScalar(clamp(1-(TOP+.02-p.z)/h.pos.distanceTo(head.pos),.6,1)); }
+  const lead=can.map(c=>c.p).sort((a,b)=>Math.abs(a.z)-Math.abs(b.z))[0];
+  keys.update(now,dt,touch,lead,shown); hint.visible=!!xr&&!placement.placed;
+  if(!xr) frameView(dt); if(reportSoon){ reportSoon=false; report(); }
+  say(!worn?'Headset is off':placement.pending?'Hand is close. The board waits to move.':!placement.placed?'In the middle, until someone places it':touch.reaching?'Hand is close. The board holds still.':'Staying put');
+  renderer.render(scene,cam);
+}
+
+/* ================= controls ================= */
+const SIM=[['here','Put it here'],['rock','Rock and shake'],['gone','Walk away'],['off','Hand over the headset']];
+$('sim').innerHTML='<p id="tipline"></p>'+SIM.map(([i,l])=>`<button type="button" id="${i}">${l}</button>`).join('');
+$('row').innerHTML=Object.entries(ROWS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+function apply(){ document.querySelectorAll('.seg[data-k] button').forEach(b=>b.setAttribute('aria-pressed',S[b.parentNode.dataset.k]===b.dataset.v)); $('row').value=S.row; $('lean').value=S.lean; $('o-lean').textContent=S.lean+'°';
+  keys.opt={sound:S.sound==='on',colour:S.colour==='on',move:S.move==='on'}; keys.tone(S.tone); keys.label(ROWS[S.row][1]); touch.need=DEPTH[S.press]; placement.away=S.away; if(placement.lean!==S.lean) placement.setLean(S.lean);
+  const r=S.view==='room'; for(const [i] of SIM) $(i).hidden=!r; for(const [i] of SIM) $(i).style.display=r?'':'none'; $('tipline').textContent=r?"Drag the partner's controller, then put the board there. Drag elsewhere to look around.":'Hover over a key, then press and hold it. Or click the picture and use keys 1 to 5.'; orbit.enabled=r; }
+function setView(v){ S.view=v; if(v==='room'){ cam.position.set(1.0,1.66,.72); orbit.target.set(.02,.93,-.2); } apply(); }
+function load(){ const o=store.get(code()), s=o?.s||{}; S={...DEF}; for(const k in OPT) if(OPT[k].includes(s[k])) S[k]=s[k]; if(Number.isFinite(s.lean)) S.lean=clamp(s.lean,0,60); placement.start(o?.rel); shown=0; setView(S.view); }
+document.querySelectorAll('.seg[data-k]').forEach(g=>g.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; keys.wake(); const k=g.dataset.k; if(k==='view') setView(b.dataset.v); else { S[k]=b.dataset.v; apply(); } save(); }));
+$('row').addEventListener('change',e=>{ S.row=e.target.value; apply(); save(); }); $('lean').addEventListener('input',e=>{ S.lean=+e.target.value; apply(); save(); });
+$('who').addEventListener('change',load); $('enter').addEventListener('click',enter);
+$('here').addEventListener('click',()=>{ if(askHere(wand.position)==='far'){ $('tipline').textContent='That is out of the speller’s reach, so the board did not move.'; } else apply(); });
+$('rock').addEventListener('click',()=>{ sim.rock=!sim.rock; $('rock').setAttribute('aria-pressed',sim.rock); }); $('gone').addEventListener('click',()=>{ sim.gone=!sim.gone; $('gone').textContent=sim.gone?'Come back':'Walk away'; }); $('off').addEventListener('click',()=>{ if(sim.off<=0) sim.off=1.5; });
+$('clear').addEventListener('click',()=>{ log=[]; report(); });
+$('copy').addEventListener('click',async()=>{ const c=['at','where','event','how','seconds','off_cm','reached','buzz','controllers','hands'], x=[c.join(','),...log.map(r=>c.map(k=>r[k]??'').join(','))].join('\n'); try{ await navigator.clipboard.writeText(x); $('copy').textContent='Copied'; }catch{ $('copy').textContent='Copy was blocked'; } setTimeout(()=>$('copy').textContent='Copy the log',1600); });
+function report(){ const real=log.filter(r=>r.where==='headset'), h=real.filter(r=>r.event==='handover'), m=real.filter(r=>r.event==='measured'), b=real.filter(r=>r.event==='moved_during_reach').length, tried=real.filter(r=>r.buzz), p=real.filter(r=>r.event==='press').length;
+  $('marks').innerHTML=[['Handovers',h.length+' of 20'],['Slowest to show, aim for 1 second',h.length?Math.max(...h.map(r=>r.seconds)).toFixed(2)+' s':'Not yet'],['Furthest off when measured, aim for 5 cm',m.length?Math.max(...m.map(r=>r.off_cm)).toFixed(1)+' cm':'Not yet'],['Moves during a reach, aim for 0',b],['Key presses',p],['Presses with a controller in reach',tried.length?tried.filter(r=>r.reached).length+' of '+tried.length:'Not yet'],['Presses where a buzz was accepted',tried.length?tried.filter(r=>/^accepted/.test(r.buzz)).length+' of '+tried.length:'Not yet'],['Buttons ignored',real.filter(r=>r.event==='ignored_button').length]].map(([a,v])=>`<li><span>${a}</span><b>${v}</b></li>`).join(''); }
+function size(){ if(renderer.xr.isPresenting) return; const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); aspect=w/h; cam.aspect=aspect; cam.fov=aspect<1?54:42; cam.updateProjectionMatrix(); }
+const box=new ResizeObserver(size); box.observe(stage);
+$('who').value=store.get('holoboard-stay-last')||'A'; load(); report(); size(); drawHint(); renderer.setAnimationLoop(tick);
+document.fonts?.load('700 80px "Atkinson Hyperlegible Next"').then(()=>{ keys.label(ROWS[S.row][1]); drawHint(); }).catch(()=>{});
+(async()=>{ let ok=false; try{ ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-ar'); }catch{} $('enter').setAttribute('aria-disabled',!ok); $('enter').textContent=ok?'Enter in the headset':'Preview only here'; $('why').textContent=ok?'':'To use a headset, open this page in the Quest browser.'; })();
+window.lab={placement,touch,keys,renderer,tick,Placement,Touch,wand,sim,ptr,get S(){return S},get log(){return log},get shown(){return shown},get anchor(){return anchor},get tipL(){return tipL},THREE};
+</script>
+</body>
+</html>
